@@ -2401,10 +2401,31 @@ function tagChip(tag){
 
 const FAMILY = ['Hui Ju Chang', 'Chien Hsien Lee', 'Chenn Lee', 'Honn Lee'];
 
+
+/* ---------- 每日行程：照時間早到晚排序 ---------- */
+const TIME_WORDS = { '—': 780, '-': 780, '全天': 60, '整天': 60, '彈性': 1200,
+  '上午': 540, '早上': 540, '清晨': 390, '中午': 720, '下午': 840,
+  '傍晚': 1050, '晚': 1110, '晚上': 1140, '夜間': 1200, '': 780 };
+function timeVal(raw){
+  const t = String(raw == null ? '' : raw).trim();
+  let m = t.match(/^(\d{1,2})[:：](\d{2})\s*([AaPp][Mm])?$/);
+  if(m){
+    let h = +m[1];
+    if(m[3]){ const pm = /^[Pp]/.test(m[3]); if(pm && h < 12) h += 12; if(!pm && h === 12) h = 0; }
+    if(h >= 0 && h <= 23) return h * 60 + (+m[2]);
+  }
+  if(t in TIME_WORDS) return TIME_WORDS[t];
+  return 780;   // 其他自己打的字放中段，不亂跳
+}
+function cmpEventTime(a, b){ return timeVal(a.time) - timeVal(b.time); }
+
 function renderDayCard(){
   const d = S.days.find(function(x){ return x.day === curDay; });
   const host = byId('dayCard');
   if(!d){ host.innerHTML = ''; return; }
+  const beforeOrder = JSON.stringify(d.events);
+  d.events.sort(cmpEventTime);
+  if(JSON.stringify(d.events) !== beforeOrder){ save(); }
 
   const rows = d.events.map(function(ev){
     if(editingId === ev.id){
@@ -2487,6 +2508,7 @@ function renderDayCard(){
     const nn = { zh: (byId('n_note').value || '').trim(), en: (byId('n_note').value || '').trim() };
     if(lang === 'zh') nn.en = ''; else nn.zh = '';
     d.events.push({ id: uid(), time: tm, a: nt, n: nn, tag: 'none' });
+    d.events.sort(cmpEventTime);
     adding = false; save(); renderDayCard();
   });
 
@@ -2501,6 +2523,7 @@ function renderDayCard(){
       const av = (byId('ed_act').value || '').trim();
       if(av){ ev.a[lang] = av; }
       ev.n[lang] = (byId('ed_note').value || '').trim();
+      d.events.sort(cmpEventTime);
       save();
     }
     editingId = null; renderDayCard();
@@ -2522,7 +2545,9 @@ function renderDayCard(){
       const to = S.days.find(function(x){ return x.day === target; });
       if(ev && to){
         d.events = d.events.filter(function(x){ return x.id !== ev.id; });
-        to.events.push(ev); save(); renderDayCard();
+        to.events.push(ev);
+        to.events.sort(cmpEventTime);
+        save(); renderDayCard();
       }
     });
   });
