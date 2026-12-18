@@ -30,6 +30,7 @@ tailwind.config = {
   }
   input.inp:focus, textarea.inp:focus { outline:none; border-color:#f472b6; box-shadow:0 0 0 2px #fce7f3; }
   .hdl { touch-action:none; -webkit-user-select:none; user-select:none; }
+  textarea.td-text, textarea.itm-text { resize:none; overflow:hidden; line-height:1.5; word-break:break-word; }
   .drag-ghost {
     position:fixed; z-index:9999; pointer-events:none; margin:0;
     background:#fff; border:1px solid #e2e8f0; border-radius:10px;
@@ -2302,9 +2303,12 @@ function setupDrag(scopeSel, rerender){
       const rect = row.getBoundingClientRect();
 
       const ghost = row.cloneNode(true);
-      const src = row.querySelectorAll('input');
-      const gh = ghost.querySelectorAll('input');
-      for(let i = 0; i < src.length; i++){ if(gh[i]) gh[i].value = src[i].value; }
+      const src = row.querySelectorAll('input, textarea');
+      const gh = ghost.querySelectorAll('input, textarea');
+      for(let i = 0; i < src.length; i++){
+        if(gh[i] && src[i].value !== undefined) gh[i].value = src[i].value;
+        if(gh[i] && gh[i].style && gh[i].style.height) gh[i].style.height = src[i].style.height;
+      }
       ghost.classList.add('drag-ghost');
       ghost.style.left = rect.left + 'px';
       ghost.style.top = rect.top + 'px';
@@ -2675,9 +2679,10 @@ function renderPacking(){
         grip() +
         '<input type="checkbox" ' + (it.done ? 'checked' : '') + ' data-g="' + gi + '" data-id="' + it.id + '" ' +
           'class="pck h-4 w-4 shrink-0 rounded border-slate-300 text-pink-500 focus:ring-pink-400">' +
-        '<input type="text" value="' + esc(tx(it.t)) + '" data-g="' + gi + '" data-id="' + it.id + '" spellcheck="false" ' +
-          'class="itm-text flex-1 min-w-0 bg-transparent border border-transparent hover:border-slate-200 focus:border-pink-300 focus:bg-white rounded px-1.5 py-1 text-sm ' +
+        '<textarea rows="1" data-g="' + gi + '" data-id="' + it.id + '" spellcheck="false" ' +
+          'class="itm-text flex-1 min-w-0 self-start bg-transparent border border-transparent hover:border-slate-200 focus:border-pink-300 focus:bg-white rounded px-1.5 py-1 text-sm ' +
           (it.done ? 'text-slate-400 line-through text-slate-400' : 'text-slate-700') + '">' +
+          esc(tx(it.t)) + '</textarea>' +
       '</div>';
     }).join('');
     return '<div class="border border-slate-100 rounded-2xl p-4 bg-slate-50/60" data-g="' + gi + '">' +
@@ -2696,20 +2701,35 @@ function renderPacking(){
       toggleItem(g.items, it); save(); renderPacking();
     });
   });
-  document.querySelectorAll('#packGroups .itm-text').forEach(function(inp){
-    inp.addEventListener('change', function(){
-      const g = S.packing[+inp.dataset.g];
-      const it = g.items.find(function(x){ return x.id === inp.dataset.id; });
-      if(!it) return;
-      const v = inp.value.trim();
-      if(v) it.t[lang] = v;
-      inp.value = tx(it.t); save();
+  autosizeAll('#packGroups textarea.itm-text');
+  document.querySelectorAll('#packGroups .itm-text').forEach(function(ta){
+    let tmr = null;
+    ta.addEventListener('input', function(){
+      autosize(ta);
+      if(tmr) clearTimeout(tmr);
+      tmr = setTimeout(function(){
+        const g = S.packing[+ta.dataset.g];
+        const it = g.items.find(function(x){ return x.id === ta.dataset.id; });
+        if(!it) return;
+        if(!ta.value.trim()){ ta.value = tx(it.t); return; }
+        it.t[lang] = ta.value;
+        save();
+      }, 600);
     });
   });
   setupDrag('#packGroups', renderPacking);
 }
 
 let boundTodoStatic = false;
+function autosize(ta){
+  ta.style.height = 'auto';
+  const cs = getComputedStyle(ta);
+  const extra = parseFloat(cs.borderTopWidth || 0) + parseFloat(cs.borderBottomWidth || 0);
+  ta.style.height = Math.max(26 + extra, ta.scrollHeight + extra) + 'px';
+}
+function autosizeAll(sel){
+  document.querySelectorAll(sel).forEach(autosize);
+}
 
 /* ================= 待辦 ================= */
 
@@ -2719,9 +2739,10 @@ function renderTodos(){
       grip() +
       '<input type="checkbox" ' + (x.done ? 'checked' : '') + ' data-id="' + x.id + '" ' +
         'class="tdx h-4 w-4 shrink-0 rounded border-slate-300 text-emerald-500 focus:ring-emerald-400">' +
-      '<input type="text" value="' + esc(tx(x.t)) + '" data-id="' + x.id + '" spellcheck="false" ' +
-        'class="td-text flex-1 min-w-0 bg-transparent border border-transparent hover:border-slate-200 focus:border-emerald-300 focus:bg-white rounded px-1.5 py-1 text-sm ' +
+      '<textarea rows="1" data-id="' + x.id + '" spellcheck="false" ' +
+        'class="td-text flex-1 min-w-0 self-start bg-transparent border border-transparent hover:border-slate-200 focus:border-emerald-300 focus:bg-white rounded px-1.5 py-1 text-sm ' +
         (x.done ? 'text-slate-400 line-through text-slate-400' : 'text-slate-700') + '">' +
+        esc(tx(x.t)) + '</textarea>' +
       '<span class="text-[11px] font-black px-2 py-0.5 rounded shrink-0 ' +
         (x.done ? 'bg-slate-100 text-slate-400' : 'bg-pink-100 text-pink-600') + '">' + esc(tx(x.due)) + '</span>' +
       '<button type="button" class="td-del w-7 h-7 shrink-0 rounded-lg text-rose-500 hover:text-white hover:bg-rose-500 transition-colors font-black leading-none text-sm" ' +
@@ -2743,13 +2764,19 @@ function renderTodos(){
       save(); renderTodos();
     });
   });
-  document.querySelectorAll('#todoList .td-text').forEach(function(inp){
-    inp.addEventListener('change', function(){
-      const x = S.todos.find(function(y){ return y.id === inp.dataset.id; });
-      if(!x) return;
-      const v = inp.value.trim();
-      if(v) x.t[lang] = v;
-      inp.value = tx(x.t); save();
+  autosizeAll('#todoList textarea.td-text');
+  document.querySelectorAll('#todoList .td-text').forEach(function(ta){
+    let tmr = null;
+    ta.addEventListener('input', function(){
+      autosize(ta);
+      if(tmr) clearTimeout(tmr);
+      tmr = setTimeout(function(){
+        const x = S.todos.find(function(y){ return y.id === ta.dataset.id; });
+        if(!x) return;
+        if(!ta.value.trim()){ ta.value = tx(x.t); return; }
+        x.t[lang] = ta.value;
+        save();
+      }, 600);
     });
   });
   setupDrag('#todoList', renderTodos);
