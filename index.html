@@ -1948,6 +1948,8 @@ const FORCED_SECTIONS = ['hotels'];  /* 畫面上改不到的區塊，以內建�
 const DLG = {"gate_google":{"zh":"使用 Google 帳號登入","en":"Sign in with Google"},
   "gate_connect":{"zh":"連線中…","en":"Connecting…"},
   "gate_only":{"zh":"僅限授權家庭成員登入","en":"Authorized family members only"},
+  "ph_pack":{"zh":"如 厚襪子、防曬乳","en":"e.g. Warm socks, sunscreen"},
+  "confirm_pk":{"zh":"確定刪除這項物品？","en":"Delete this item?"},
   "menu_trips":{"zh":"過去旅遊行程","en":"Past trips"},
   "btn_add_todo":{"zh":"＋ 新增事項","en":"+ Add item"},
   "lbl_item":{"zh":"事項","en":"Item"},
@@ -2702,6 +2704,18 @@ function grip(){
   return GRIP.replace('__T__', esc(t('handle_title')));
 }
 
+let packFormGi = null;
+function savePackForm(gi){
+  const el = byId('pk_text');
+  if(!el) return;
+  const v = el.value.trim();
+  if(!v){ alert(t('td_empty')); el.focus(); return; }
+  const g = (+gi === +gi) ? S.packing[+gi] : null;
+  if(!g) return;
+  g.items.unshift({ id: uid(), t: { zh: v, en: v }, done: false });
+  packFormGi = null;
+  save(); renderPacking();
+}
 function renderPacking(){
   let done = 0, total = 0;
   byId('packGroups').innerHTML = S.packing.map(function(g, gi){
@@ -2716,11 +2730,22 @@ function renderPacking(){
           'class="itm-text flex-1 min-w-0 self-start bg-transparent border border-transparent hover:border-slate-200 focus:border-pink-300 focus:bg-white rounded px-1.5 py-1 text-sm ' +
           (it.done ? 'text-slate-400 line-through text-slate-400' : 'text-slate-700') + '">' +
           esc(tx(it.t)) + '</textarea>' +
+        '<button class="pk-del ml-1 shrink-0 px-2 py-1 text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100" data-g="' + gi + '" data-id="' + it.id + '">' + t('btn_del') + '</button>' +
       '</div>';
     }).join('');
     return '<div class="border border-slate-100 rounded-2xl p-4 bg-slate-50/60" data-g="' + gi + '">' +
-      '<h3 class="text-sm font-extrabold text-slate-700 mb-1">' + esc(tx(g.group)) + ' · ' +
-      g.items.filter(function(x){ return x.done; }).length + '/' + g.items.length + '</h3>' + items + '</div>';
+      '<div class="flex items-center justify-between gap-2 mb-1">' +
+        '<h3 class="text-sm font-extrabold text-slate-700">' + esc(tx(g.group)) + ' · ' +
+        g.items.filter(function(x){ return x.done; }).length + '/' + g.items.length + '</h3>' +
+        '<button class="btn-pk-add px-3 py-1.5 text-xs font-extrabold text-white bg-pink-500 hover:bg-pink-600 rounded-xl shadow-md shadow-pink-200 transition-all whitespace-nowrap" data-g="' + gi + '">' + t('btn_add_todo') + '</button>' +
+      '</div>' +
+      (packFormGi === gi ?
+        '<div class="flex gap-2 mb-2 p-2 bg-pink-50/70 border border-pink-100 rounded-xl">' +
+          '<input id="pk_text" class="flex-1 min-w-0 px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white" placeholder="' + t('ph_pack') + '">' +
+          '<button id="pk_save" class="px-4 py-1.5 text-xs font-bold text-white bg-pink-500 hover:bg-pink-600 rounded-lg shadow shrink-0" data-g="' + gi + '">' + t('btn_new') + '</button>' +
+          '<button id="pk_cancel" class="px-3 py-1.5 text-xs font-bold text-slate-500 bg-slate-200 hover:bg-slate-300 rounded-lg shrink-0">' + t('btn_cancel') + '</button>' +
+        '</div>' : '') +
+      items + '</div>';
   }).join('');
 
   byId('packProgress').textContent = done + ' / ' + total + ' ' + t('packed');
@@ -2748,6 +2773,31 @@ function renderPacking(){
         it.t[lang] = ta.value;
         save();
       }, 600);
+    });
+  });
+  document.querySelectorAll('#packGroups .btn-pk-add').forEach(function(b){
+    b.addEventListener('click', function(){
+      packFormGi = +b.dataset.g;
+      renderPacking();
+      const el = byId('pk_text');
+      if(el) el.focus();
+    });
+  });
+  const pks = byId('pk_save');
+  if(pks) pks.addEventListener('click', function(){ savePackForm(pks.dataset.g); });
+  const pkc = byId('pk_cancel');
+  if(pkc) pkc.addEventListener('click', function(){ packFormGi = null; renderPacking(); });
+  const pkt = byId('pk_text');
+  if(pkt) pkt.addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){ e.preventDefault(); if(pks) savePackForm(pks.dataset.g); }
+  });
+  document.querySelectorAll('#packGroups .pk-del').forEach(function(b){
+    b.addEventListener('click', function(){
+      if(!confirm(t('confirm_pk'))) return;
+      const g = S.packing[+b.dataset.g];
+      if(!g) return;
+      g.items = g.items.filter(function(x){ return x.id !== b.dataset.id; });
+      save(); renderPacking();
     });
   });
   setupDrag('#packGroups', renderPacking);
