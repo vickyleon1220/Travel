@@ -740,8 +740,8 @@ const CONTENT = {
 },
 "address": "110 Stewart St, Seattle, WA 98101",
 "notes": {
-"zh": "4 位房客，15:00 入住、12/23 11:00 退房。訂房編號 9089317863301（American Express Travel 行程 #ZO-AX1071-84876，住客 Chien Hsien Lee）。派克市場走路 3 分鐘。電話 +1-206-623-4600。",
-"en": "Four guests. In 15:00, out 11:00 on 12/23. Confirmation 9089317863301 (American Express Travel trip #ZO-AX1071-84876, guest Chien Hsien Lee). Pike Place is a three-minute walk. Phone +1-206-623-4600."
+"zh": "4 位房客。訂房編號 9089317863301（American Express Travel 行程 #ZO-AX1071-84876，住客 Chien Hsien Lee）。電話 +1-206-623-4600。",
+"en": "Four guests. Confirmation 9089317863301 (American Express Travel trip #ZO-AX1071-84876, guest Chien Hsien Lee). Phone +1-206-623-4600."
 }
 },
 {
@@ -756,8 +756,8 @@ const CONTENT = {
 },
 "address": "1000 Arlberg Avenue, Girdwood, AK 99587",
 "notes": {
-"zh": "住客 Hui Ju Chang，訂房編號 LLZ91MY83U，費率含 Third Night Free。門口接得上整備好的步道，離野生動物中心 12 分鐘車程。電話 907-754-1111。",
-"en": "Guest Hui Ju Chang, confirmation LLZ91MY83U, rate includes Third Night Free. Groomed trails start at the door, twelve minutes from the wildlife center. Phone 907-754-1111."
+"zh": "住客 Hui Ju Chang，訂房編號 LLZ91MY83U。",
+"en": "Guest Hui Ju Chang, confirmation LLZ91MY83U."
 }
 },
 {
@@ -772,8 +772,8 @@ const CONTENT = {
 },
 "address": "3201 South 176th Street, SeaTac, WA 98188",
 "notes": {
-"zh": "4 位房客，$270.88。確認碼 2523686767（Chase Travel Trip ID 1027142958，住客 HUI）。離機場幾分鐘，隔天早上不塞車。",
-"en": "Four guests, $270.88. Confirmation 2523686767 (Chase Travel Trip ID 1027142958, guest HUI). Minutes from the airport, no traffic in the morning."
+"zh": "",
+"en": ""
 }
 }
 ],
@@ -2586,7 +2586,7 @@ function renderHotels(){
           '<span class="bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1 rounded-full font-bold">📆 ' + esc(tx(h.period)) + '</span>' +
           '<span class="bg-pink-50 text-pink-700 border border-pink-200 px-3 py-1 rounded-full font-bold">🛌 ' + esc(tx(h.room)) + '</span>' +
         '</div>' +
-        '<p class="text-sm text-slate-500 font-medium leading-relaxed">' + esc(tx(h.notes)) + '</p>' +
+        (tx(h.notes) ? '<p class="text-sm text-slate-500 font-medium leading-relaxed">' + esc(tx(h.notes)) + '</p>' : '') +
       '</div>' +
       '<div class="bg-slate-50 p-4 rounded-xl border border-slate-100 md:w-72 space-y-2 text-xs shrink-0">' +
         '<p class="font-bold text-slate-400">' + t('lbl_address') + '</p>' +
