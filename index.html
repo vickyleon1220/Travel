@@ -1925,6 +1925,8 @@ const CONTENT = {
 }
 ]
 };
+const CONTENT_VERSION = 2;   /* 每次手動修正內建預設資料就 +1 */
+const FORCED_SECTIONS = ['hotels'];  /* 畫面上改不到的區塊，以內建資料為準 */
 const DLG = {"menu_trips":{"zh":"過去旅遊行程","en":"Past trips"},
   "sync_local":{"zh":"僅存這台電腦","en":"Saved on this device"},
   "sync_syncing":{"zh":"同步中…","en":"Syncing…"},
@@ -2781,7 +2783,8 @@ function setSyncState(phase){
 }
 function writeDoc(ref){
   setSyncState('syncing');
-  ref.set(JSON.parse(JSON.stringify(S)), { merge:true })
+  const payload = Object.assign({ metaVersion: { v: CONTENT_VERSION } }, JSON.parse(JSON.stringify(S)));
+  ref.set(payload, { merge:true })
     .then(function(){ setSyncState('synced'); })
     .catch(function(e){ console.error('Firestore write failed:', e); setSyncState('error'); });
 }
@@ -2806,7 +2809,17 @@ function openDoc(i){
         ensureIds();
         if(!editingId && !adding) renderAll();
       }
-      setSyncState('synced');
+      const mv = (data.metaVersion && data.metaVersion.v) || 0;
+      if(mv < CONTENT_VERSION){
+        const patch = { metaVersion: { v: CONTENT_VERSION } };
+        FORCED_SECTIONS.forEach(function(k){ if(CONTENT[k]) patch[k] = CONTENT[k]; });
+        setSyncState('syncing');
+        ref.set(patch, { merge:true })
+          .then(function(){ setSyncState('synced'); })
+          .catch(function(e){ console.error('version refresh failed:', e); setSyncState('error'); });
+      }else{
+        setSyncState('synced');
+      }
     }else{
       writeDoc(ref);   // 第一次：把本地這份建到雲端
     }
