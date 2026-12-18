@@ -1928,6 +1928,7 @@ const CONTENT = {
 const CONTENT_VERSION = 2;   /* 每次手動修正內建預設資料就 +1 */
 const FORCED_SECTIONS = ['hotels'];  /* 畫面上改不到的區塊，以內建資料為準 */
 const DLG = {"menu_trips":{"zh":"過去旅遊行程","en":"Past trips"},
+  "confirm_del":{"zh":"確定刪除這條待辦？","en":"Delete this to-do?"},
   "sync_local":{"zh":"僅存這台電腦","en":"Saved on this device"},
   "sync_syncing":{"zh":"同步中…","en":"Syncing…"},
   "sync_synced":{"zh":"已同步到雲端","en":"Synced to the cloud"},
@@ -2698,6 +2699,8 @@ function renderTodos(){
         (x.done ? 'text-slate-400 line-through text-slate-400' : 'text-slate-700') + '">' +
       '<span class="text-[11px] font-black px-2 py-0.5 rounded shrink-0 ' +
         (x.done ? 'bg-slate-100 text-slate-400' : 'bg-pink-100 text-pink-600') + '">' + esc(tx(x.due)) + '</span>' +
+      '<button type="button" class="td-del w-7 h-7 shrink-0 rounded-lg text-rose-500 hover:text-white hover:bg-rose-500 transition-colors font-black leading-none text-sm" ' +
+        'data-id="' + x.id + '" title="' + esc(t('btn_del')) + '">✕</button>' +
     '</div>';
   }).join('');
 
@@ -2706,6 +2709,13 @@ function renderTodos(){
       const x = S.todos.find(function(y){ return y.id === cb.dataset.id; });
       if(!x) return;
       toggleItem(S.todos, x); save(); renderTodos();
+    });
+  });
+  document.querySelectorAll('#todoList .td-del').forEach(function(b){
+    b.addEventListener('click', function(){
+      if(!confirm(t('confirm_del'))) return;
+      S.todos = S.todos.filter(function(y){ return y.id !== b.dataset.id; });
+      save(); renderTodos();
     });
   });
   document.querySelectorAll('#todoList .td-text').forEach(function(inp){
