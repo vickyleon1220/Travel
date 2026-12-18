@@ -38,6 +38,8 @@ tailwind.config = {
     display:flex; align-items:center; padding:4px 8px; box-sizing:border-box;
   }
   .drag-ph { border:1.5px dashed #f9a8d4; border-radius:10px; background:#fdf2f8; }
+  tr.drag-ph > td { border:1.5px dashed #f9a8d4; background:#fdf2f8; }
+  tr.drag-ghost > td { padding:10px 8px; }
   body.is-dragging { cursor:grabbing; }
   @media (prefers-reduced-motion: reduce) {
     .dayup { animation:none; }
@@ -2221,6 +2223,14 @@ function toggleItem(arr, it){
 
 /* ---------- 與拖曳排序（六點握把） ---------- */
 let DRAGP = null;
+function dragListFor(scopeSel, scopeEl){
+  if(scopeSel === '#packGroups') return S.packing[+scopeEl.dataset.g].items;
+  if(scopeSel === '#dayCard'){
+    const dd = S.days.find(function(x){ return x.day === curDay; });
+    return dd ? dd.events : [];
+  }
+  return S.todos;
+}
 function onDropEnd(){
   document.removeEventListener('pointermove', onDragMove);
   if(!DRAGP) return;
@@ -2237,9 +2247,7 @@ function onDropEnd(){
   }
   d.ph.remove();
 
-  const list = (d.scopeSel === '#packGroups')
-    ? S.packing[+d.scopeEl.dataset.g].items
-    : S.todos;
+  const list = dragListFor(d.scopeSel, d.scopeEl);
   const it = list.find(x => x.id === d.movedId);
   if(it){
     list.splice(list.indexOf(it), 1);
@@ -2316,9 +2324,11 @@ function setupDrag(scopeSel, rerender){
       ghost.style.height = rect.height + 'px';
       document.body.appendChild(ghost);
 
-      const ph = document.createElement('div');
+      const isTr = (row.tagName === 'TR');
+      const ph = document.createElement(isTr ? 'tr' : 'div');
       ph.className = 'drag-ph';
       ph.style.height = rect.height + 'px';
+      if(isTr) ph.innerHTML = '<td colspan="9"></td>';
       scopeEl.insertBefore(ph, row);
 
       DRAGP = { ghost:ghost, ph:ph, scopeEl:scopeEl, movedId:row.dataset.row,
@@ -2450,13 +2460,11 @@ function renderDayCard(){
   const d = S.days.find(function(x){ return x.day === curDay; });
   const host = byId('dayCard');
   if(!d){ host.innerHTML = ''; return; }
-  const beforeOrder = JSON.stringify(d.events);
-  d.events.sort(cmpEventTime);
-  if(JSON.stringify(d.events) !== beforeOrder){ save(); }
 
   const rows = d.events.map(function(ev){
     if(editingId === ev.id){
       return '<tr class="border-b border-slate-50 bg-pink-50/40">' +
+        '<td class="py-3 px-2"></td>' +
         '<td class="py-3 px-4 align-top"><input class="inp" id="ed_time" value="' + esc(ev.time) + '"></td>' +
         '<td class="py-3 px-4 align-top"><input class="inp" id="ed_act" value="' + esc(tx(ev.a)) + '"></td>' +
         '<td class="py-3 px-4 align-top"><textarea class="inp" id="ed_note" rows="2">' + esc(tx(ev.n)) + '</textarea></td>' +
@@ -2465,7 +2473,8 @@ function renderDayCard(){
         '<button class="ed-cancel px-2 py-1 text-xs font-bold text-slate-500 bg-slate-100 rounded hover:bg-slate-200 mt-1">' + t('btn_cancel') + '</button>' +
         '</td></tr>';
     }
-    return '<tr class="border-b border-slate-50 hover:bg-slate-50/60 transition-colors">' +
+    return '<tr class="border-b border-slate-50 hover:bg-slate-50/60 transition-colors" data-row="' + ev.id + '" data-done="0">' +
+      '<td class="py-4 px-2 align-top w-10">' + grip() + '</td>' +
       '<td class="py-4 px-4 align-top w-24 font-black text-slate-700 text-sm">' + esc(ev.time) + '</td>' +
       '<td class="py-4 px-4 align-top font-semibold text-slate-800 min-w-[190px]">' +
       '<div class="flex flex-col gap-1"><span>' + esc(tx(ev.a)) + '</span>' + tagChip(ev.tag) + '</div></td>' +
@@ -2511,12 +2520,13 @@ function renderDayCard(){
       '</div>' +
     '</div>' : '') +
     '<div class="overflow-x-auto">' +
-      '<table class="w-full text-left border-collapse min-w-[660px]">' +
+      '<table class="w-full text-left border-collapse min-w-[720px]">' +
         '<thead><tr class="bg-slate-50 text-[11px] uppercase tracking-widest text-slate-400 font-bold">' +
+          '<th class="py-3 px-2 w-10"></th>' +
           '<th class="py-3 px-4">' + t('lbl_time') + '</th><th class="py-3 px-4">' + t('lbl_act') + '</th>' +
           '<th class="py-3 px-4">' + t('lbl_note') + '</th><th class="py-3 px-4 text-center">' + (lang === 'zh' ? '操作' : 'Actions') + '</th>' +
         '</tr></thead>' +
-        '<tbody>' + (rows || '<tr><td colspan="4" class="py-8 text-center text-slate-400 text-sm">' + t('hint_day') + '</td></tr>') + '</tbody>' +
+        '<tbody>' + (rows || '<tr><td colspan="5" class="py-8 text-center text-slate-400 text-sm">' + t('hint_day') + '</td></tr>') + '</tbody>' +
       '</table>' +
     '</div>' +
   '</div>';
@@ -2546,11 +2556,12 @@ function renderDayCard(){
   if(sv) sv.addEventListener('click', function(){
     const ev = d.events.find(function(x){ return x.id === editingId; });
     if(ev){
+      const oldTime = ev.time;
       ev.time = (byId('ed_time').value || '').trim() || '—';
       const av = (byId('ed_act').value || '').trim();
       if(av){ ev.a[lang] = av; }
       ev.n[lang] = (byId('ed_note').value || '').trim();
-      d.events.sort(cmpEventTime);
+      if(oldTime !== ev.time) d.events.sort(cmpEventTime);
       save();
     }
     editingId = null; renderDayCard();
@@ -2578,6 +2589,8 @@ function renderDayCard(){
       }
     });
   });
+
+  setupDrag('#dayCard', renderDayCard);
 }
 
 function renderItinerary(){ renderCats(); renderDayButtons(); renderDayCard(); }
