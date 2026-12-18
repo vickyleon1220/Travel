@@ -192,8 +192,23 @@ tailwind.config = {
 
   <section id="tab-todo" class="hidden space-y-6">
     <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-      <h2 class="text-xl font-extrabold text-slate-800 border-b border-slate-100 pb-4" data-t="head_todo"></h2>
+      <div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+        <h2 class="text-xl font-extrabold text-slate-800" data-t="head_todo"></h2>
+        <button id="btnAddTodo" class="px-4 py-2 text-xs font-extrabold text-white bg-emerald-500 hover:bg-emerald-600 rounded-xl shadow-md shadow-emerald-200 hover:shadow-lg transition-all whitespace-nowrap" data-t="btn_add_todo"></button>
+      </div>
       <p class="text-xs text-slate-500 mt-2" data-t="todo_hint"></p>
+      <div id="todoForm" class="hidden bg-emerald-50/50 p-4 mt-3 rounded-xl border border-emerald-100 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-500 mb-1" data-t="lbl_item"></label>
+            <input id="td_text" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white" data-t-ph="ph_item"></div>
+          <div><label class="block text-xs font-bold text-slate-500 mb-1" data-t="lbl_due"></label>
+            <input id="td_due" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white" data-t-ph="ph_due"></div>
+        </div>
+        <div class="flex gap-2">
+          <button id="td_save" class="px-4 py-1.5 text-xs font-bold text-white bg-emerald-500 hover:bg-emerald-600 rounded-lg shadow" data-t="btn_new"></button>
+          <button id="td_cancel" class="px-4 py-1.5 text-xs font-bold text-slate-500 bg-slate-200 hover:bg-slate-300 rounded-lg" data-t="btn_cancel"></button>
+        </div>
+      </div>
       <div class="mt-4 space-y-2" id="todoList"></div>
     </div>
   </section>
@@ -1928,6 +1943,13 @@ const CONTENT = {
 const CONTENT_VERSION = 2;   /* 每次手動修正內建預設資料就 +1 */
 const FORCED_SECTIONS = ['hotels'];  /* 畫面上改不到的區塊，以內建資料為準 */
 const DLG = {"menu_trips":{"zh":"過去旅遊行程","en":"Past trips"},
+  "btn_add_todo":{"zh":"＋ 新增事項","en":"＋ Add item"},
+  "lbl_item":{"zh":"事項","en":"Item"},
+  "lbl_due":{"zh":"期限","en":"Due"},
+  "ph_item":{"zh":"如 提早到機場","en":"e.g. Get to the airport early"},
+  "ph_due":{"zh":"出發前 / 12/31","en":"Before travel / 12/31"},
+  "td_default_due":{"zh":"出發前","en":"Before travel"},
+  "td_empty":{"zh":"請先輸入事項內容","en":"Enter the item text first"},
   "confirm_del":{"zh":"確定刪除這條待辦？","en":"Delete this to-do?"},
   "sync_local":{"zh":"僅存這台電腦","en":"Saved on this device"},
   "sync_syncing":{"zh":"同步中…","en":"Syncing…"},
@@ -2314,7 +2336,7 @@ function applyLang(){
   document.documentElement.lang = (lang === 'zh' ? 'zh-Hant' : 'en');
   document.title = t('site_title');
   document.querySelectorAll('[data-t]').forEach(function(el){ el.textContent = t(el.dataset.t); });
-  document.querySelectorAll('[data-ph]').forEach(function(el){ el.setAttribute('placeholder', t(el.dataset.ph)); });
+  document.querySelectorAll('[data-ph], [data-t-ph]').forEach(function(el){ el.setAttribute('placeholder', t(el.dataset.ph || el.dataset.tPh)); });
   byId('btnLang').textContent = (lang === 'zh' ? 'EN' : '中文');
   if(byId('btnLogout')) byId('btnLogout').textContent = t('logout');
   setSyncState(syncPhase);
@@ -2687,7 +2709,10 @@ function renderPacking(){
   setupDrag('#packGroups', renderPacking);
 }
 
+let boundTodoStatic = false;
+
 /* ================= 待辦 ================= */
+
 function renderTodos(){
   byId('todoList').innerHTML = ordered(S.todos).map(function(x){
     return '<div class="flex items-center gap-3 py-2 border-b border-slate-50 last:border-0" data-row="' + x.id + '" data-done="' + (x.done ? '1' : '0') + '" draggable="false">' +
@@ -2729,6 +2754,29 @@ function renderTodos(){
   });
   setupDrag('#todoList', renderTodos);
 }
+
+  if(!boundTodoStatic){
+    boundTodoStatic = true;
+    byId('btnAddTodo').addEventListener('click', function(){
+      byId('todoForm').classList.toggle('hidden');
+      if(!byId('todoForm').classList.contains('hidden')) byId('td_text').focus();
+    });
+    byId('td_cancel').addEventListener('click', function(){
+      byId('todoForm').classList.add('hidden');
+      byId('td_text').value = ''; byId('td_due').value = '';
+    });
+    byId('td_save').addEventListener('click', function(){
+      const v = (byId('td_text').value || '').trim();
+      if(!v){ alert(t('td_empty')); byId('td_text').focus(); return; }
+      const due = (byId('td_due').value || '').trim() || t('td_default_due');
+      const pair = {}; pair[lang] = v; pair[lang === 'zh' ? 'en' : 'zh'] = '';
+      const dpair = { zh: due, en: due };
+      S.todos.unshift({ id: uid(), t: pair, due: dpair, done: false });
+      byId('td_text').value = ''; byId('td_due').value = '';
+      byId('todoForm').classList.add('hidden');
+      save(); renderTodos();
+    });
+  }
 
 /* ================= 按鈕 ================= */
 byId('btnExport').addEventListener('click', function(){
